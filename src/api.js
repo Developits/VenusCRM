@@ -10,7 +10,11 @@ async function request(method, path, body) {
   const opts = {
     method,
     credentials: 'include',
-    headers: {},
+    cache: 'no-store',
+    headers: {
+      'Cache-Control': 'no-cache',
+      'Pragma': 'no-cache',
+    },
   };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';

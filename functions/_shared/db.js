@@ -35,6 +35,15 @@ export function getTodayInTimezone(tz = 'Europe/Rome', now = new Date()) {
 export function buildHeaders(headers = {}) {
   const responseHeaders = new Headers(headers);
   responseHeaders.set('Content-Type', 'application/json');
+  if (!responseHeaders.has('Cache-Control')) {
+    responseHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  }
+  if (!responseHeaders.has('Pragma')) {
+    responseHeaders.set('Pragma', 'no-cache');
+  }
+  if (!responseHeaders.has('Expires')) {
+    responseHeaders.set('Expires', '0');
+  }
   return responseHeaders;
 }
 

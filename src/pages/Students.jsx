@@ -4,36 +4,33 @@
  * GET /api/students (no list endpoint — we re-use dashboard data or a direct fetch)
  * POST /api/students to create.
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api.js';
 import AddStudentModal from '../components/AddStudentModal.jsx';
 
 export default function Students() {
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    // Reuse dashboard which already aggregates students
-    api.get('/api/dashboard').then(d => {
-      if (d) setStudents(d.students || []);
-    }).finally(() => setLoading(false));
-  }, []);
+  const { data, isLoading: loading } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api.get('/api/dashboard'),
+  });
+
+  const students = data?.students || [];
 
   // academic_year and newAcademicYear handled in AddStudentModal
   function handleStudentAdded(data, isCustom) {
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     if (data?.student) {
       if (isCustom) {
         navigate(`/students/${data.student.id}`, { state: { from: '/students', openEdit: true } });
       } else {
         navigate(`/students/${data.student.id}`, { state: { from: '/students' } });
       }
-    } else {
-      api.get('/api/dashboard').then(d => {
-        if (d) setStudents(d.students || []);
-      });
     }
   }
 
@@ -43,7 +40,14 @@ export default function Students() {
     if (confirm(`Delete student "${name}"?`)) {
       try {
         await api.delete(`/api/students/${id}`);
-        setStudents(prev => prev.filter(s => s.id !== id));
+        queryClient.setQueryData(['dashboard'], (old) => {
+          if (!old?.students) return old;
+          return {
+            ...old,
+            students: old.students.filter(s => s.id !== id),
+          };
+        });
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       } catch (err) {
         alert(err.message);
       }

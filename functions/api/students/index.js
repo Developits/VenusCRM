@@ -6,7 +6,7 @@
  */
 
 import { getAuthUser } from '../../_shared/auth.js';
-import { jsonSuccess, jsonError, parseJson } from '../../_shared/db.js';
+import { jsonSuccess, jsonError, parseJson, updateComputedColumns, getTodayInTimezone } from '../../_shared/db.js';
 import { generateId } from '../../_shared/id.js';
 
 /**
@@ -134,6 +134,9 @@ export async function onRequestPost(context) {
       }
 
       await context.env.DB.batch(statements);
+
+      const todayStr = getTodayInTimezone(context.env?.AGENCY_TIMEZONE || 'Europe/Rome');
+      await updateComputedColumns(context.env.DB, studentId, todayStr);
     } else {
       await context.env.DB.prepare('INSERT INTO students (id, name, template_id, academic_year) VALUES (?, ?, NULL, ?)')
         .bind(studentId, name, academicYear)

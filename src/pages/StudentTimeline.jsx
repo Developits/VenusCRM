@@ -5,6 +5,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api.js';
 import SubtaskRow from '../components/SubtaskRow.jsx';
 import PriorityPill from '../components/PriorityPill.jsx';
@@ -54,6 +55,7 @@ const STATE_CONFIG = {
 
 // ── Main Component ────────────────────────────────────────
 export default function StudentTimeline() {
+  const queryClient = useQueryClient();
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -95,6 +97,14 @@ export default function StudentTimeline() {
       setDeleting(true);
       try {
         await api.delete(`/api/students/${id}`);
+        queryClient.setQueryData(['dashboard'], (old) => {
+          if (!old?.students) return old;
+          return {
+            ...old,
+            students: old.students.filter(s => s.id !== id),
+          };
+        });
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         navigate(origin || '/students', { replace: true });
       } catch (err) {
         alert(err.message);
@@ -139,6 +149,7 @@ export default function StudentTimeline() {
     });
     try {
       await api.patch(`/api/subtasks/${subtaskId}/toggle`);
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     } catch {}
     load(true);
   }
@@ -157,6 +168,7 @@ export default function StudentTimeline() {
         template_id: selectedTemplate,
         academic_year: yearInt,
       });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       load();
     } catch (err) {
       alert(err.message);
@@ -164,6 +176,11 @@ export default function StudentTimeline() {
       setApplyingTemplate(false);
     }
   }
+
+  const handleMutationSuccess = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    load();
+  }, [queryClient, load]);
 
   if (loading) return <div className="flex justify-center h-64 items-center text-on-surface-variant dark:text-zinc-500"><span className="material-symbols-outlined animate-spin text-[32px]">progress_activity</span></div>;
   if (error) return <div className="flex flex-col items-center justify-center h-64 gap-2 text-on-surface-variant"><span className="material-symbols-outlined text-urgency-red text-[40px]">error</span><p className="text-sm">{error}</p><button onClick={() => load()} className="text-sm text-secondary hover:underline">Retry</button></div>;
@@ -242,7 +259,7 @@ export default function StudentTimeline() {
           applying={applyingTemplate}
           studentName={student.name}
           studentId={id}
-          onCreated={load}
+          onCreated={handleMutationSuccess}
         />
       )}
 
@@ -270,7 +287,7 @@ export default function StudentTimeline() {
         studentId={id}
         stages={stages}
         users={users}
-        onSaved={load}
+        onSaved={handleMutationSuccess}
       />
 
       {/* Add Standalone Panel */}
@@ -281,7 +298,7 @@ export default function StudentTimeline() {
         users={users}
         stages={stages}
         allSubs={allSubs}
-        onSaved={load}
+        onSaved={handleMutationSuccess}
       />
     </div>
   );

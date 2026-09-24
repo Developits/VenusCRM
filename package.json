@@ -7,7 +7,8 @@
     "dev": "echo 'Use npm run pages:dev instead of npm run dev' && exit 1",
     "pages:dev": "wrangler pages dev dist",
     "build": "vite build",
-    "preview": "wrangler pages dev dist"
+    "preview": "wrangler pages dev dist",
+    "test": "node test-cache-headers.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.103.2",

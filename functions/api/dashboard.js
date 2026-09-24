@@ -5,7 +5,7 @@
  *
  * R7: Agency timezone support via getTodayInTimezone.
  * R16: SQL-level pagination (?page, ?limit) and sorting via stored computed columns,
- *      in-memory slice ranking, and Cache-Control: max-age=60.
+ *      and in-memory slice ranking.
  */
 
 import { getAuthUser } from '../_shared/auth.js';
@@ -69,7 +69,7 @@ export async function onRequestGet(context) {
     const studentRows = paginatedRows.results || [];
 
     if (studentRows.length === 0) {
-      return jsonSuccess({ students: [] }, 200, { 'Cache-Control': 'max-age=60' });
+      return jsonSuccess({ students: [] }, 200);
     }
 
     const studentIds = studentRows.map((r) => r.id);
@@ -214,11 +214,7 @@ export async function onRequestGet(context) {
     const studentsArray = Array.from(studentsMap.values());
     const rankedStudents = rankStudents(studentsArray, todayStr);
 
-    return jsonSuccess(
-      { students: rankedStudents },
-      200,
-      { 'Cache-Control': 'max-age=60' }
-    );
+    return jsonSuccess({ students: rankedStudents }, 200);
   } catch (err) {
     return jsonError(err.message || 'Failed to fetch dashboard data', 500);
   }
