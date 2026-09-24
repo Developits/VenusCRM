@@ -41,7 +41,7 @@ Deploy via Cloudflare Pages. Connect this repository in the Cloudflare Dashboard
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin (Manager) | musfiq@venus.com | Password123! |
-| Admin (Manager) | tonmoy@venus.com | Password123! |
-| Member | nahid@venus.com | Password123! |
-| Member | tanver@venus.com | Password123! |
+| Admin (Manager) | musfiq@hermeshousing.com | #l828ovvPaaaa |
+| Admin (Manager) | tonmoy@hermeshousing.com | #l828ovvPaaaa |
+| Member | nahid@hermeshousing.com | #l828ovvPaaaa |
+| Member | tanver@hermeshousing.com | #l828ovvPaaaa |

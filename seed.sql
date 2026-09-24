@@ -11,10 +11,10 @@ PRAGMA foreign_keys = ON;
 -- 1. USERS (4 Users: 2 Admins/Managers, 2 Members)
 -- ============================================================================
 INSERT OR REPLACE INTO users (id, name, email, password_hash, role) VALUES
-('usrMusfiq001', 'Musfiq', 'musfiq@venus.com', '1703aa638d82ad04395ffb5fe90630e4:093476dfe9426cfc1d05d45374423ae7a31709004cb7907df1e2fe4792c7fc45', 'admin'),
-('usrTonmoy001', 'Tonmoy', 'tonmoy@venus.com', 'e96e82fbbc85f75068deeca0a44a5a2b:649687ad20cd7038ee72f1418d0028dfb7f9778b205e3eba9a231876ad27d56d', 'admin'),
-('usrNahid0001', 'Nahid', 'nahid@venus.com', 'f87aec450a738c98c105b025f9ffa04b:9641d0425b3c24090bca5e186634f8bddb18d6674bdb8a054a1ba190c61c299a', 'member'),
-('usrTanver001', 'Tanver', 'tanver@venus.com', '726e150dace28699f46f02fccc94fb1c:0ef59f088c2a034a83d156cb75084f38d9dcd296c0e2e3b5a00ffe42871d9f1e', 'member');
+('usrMusfiq001', 'Musfiq', 'musfiq@hermeshousing.com', 'c891e65b8ad9ea513c9f8b74809d471f:b260cd31a339c0d563b3e0fff67ef132e5c6be8f256255ab37113b411474b029', 'admin'),
+('usrTonmoy001', 'Tonmoy', 'tonmoy@hermeshousing.com', 'e081a24bc1d21e35545970fb9d59b15b:a0b0d78a11276bd1362c4680ef63db6e3a19ad221cc86c76ec6f4681f0eabf20', 'admin'),
+('usrNahid0001', 'Nahid', 'nahid@hermeshousing.com', '26bd335f1cb1965f951ba237178838ed:de9302595f1efd60fbef68925fbf153eabbd0ffa1ff9f7ff94e451dd23375a48', 'member'),
+('usrTanver001', 'Tanver', 'tanver@hermeshousing.com', 'b146c417e144a068aba22b0cd5822af6:3b6ff381b221a07cad7532a06ea53d4246edb621bad7455e97cda5836e12e3b4', 'member');
 
 -- ============================================================================
 -- 2. TEMPLATES (1 Premade Master Template: "Italy Master's Application")
