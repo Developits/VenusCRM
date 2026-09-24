@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" fill="none">
+  <defs>
+    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="50%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#D946EF" />
+    </linearGradient>
+    <linearGradient id="accentOrbit" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06B6D4" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <style>
+      .venus-brand-text { fill: #0F172A; }
+      .crm-badge-rect { fill: #EEF2FF; }
+      .crm-badge-text { fill: #4F46E5; }
+      .venus-sub-text { fill: #64748B; }
+      @media (prefers-color-scheme: dark) {
+        .venus-brand-text { fill: #F8FAFC; }
+        .crm-badge-rect { fill: #312E81; }
+        .crm-badge-text { fill: #A5B4FC; }
+        .venus-sub-text { fill: #94A3B8; }
+      }
+    </style>
+  </defs>
+
+  <!-- Brand Mark Icon -->
+  <g transform="translate(4, 4)">
+    <rect width="56" height="56" rx="14" fill="#0F172A" />
+    
+    <!-- Outer Stage Ring -->
+    <circle cx="28" cy="28" r="20" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4" />
+    
+    <!-- Bold 'V' Flow -->
+    <path 
+      d="M15 17L28 41L41 17" 
+      stroke="url(#logoGrad)" 
+      stroke-width="5" 
+      stroke-linecap="round" 
+      stroke-linejoin="round" 
+    />
+    
+    <!-- Upward Journey Arc & Target Milestone -->
+    <path 
+      d="M18 35C24 41 36 41 41 26" 
+      stroke="url(#accentOrbit)" 
+      stroke-width="3" 
+      stroke-linecap="round" 
+    />
+    <circle cx="41" cy="26" r="3" fill="#38BDF8" />
+  </g>
+
+  <!-- Typography -->
+  <g transform="translate(74, 18)">
+    <!-- VENUS -->
+    <text 
+      x="0" 
+      y="24" 
+      font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+      font-size="26" 
+      font-weight="800" 
+      letter-spacing="0.06em" 
+      class="venus-brand-text"
+      fill="#0F172A"
+    >
+      VENUS
+    </text>
+
+    <!-- CRM Badge -->
+    <rect x="105" y="6" width="46" height="20" rx="5" class="crm-badge-rect" fill="#EEF2FF" />
+    <text 
+      x="128" 
+      y="20" 
+      font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+      font-size="11" 
+      font-weight="700" 
+      letter-spacing="0.08em" 
+      class="crm-badge-text"
+      fill="#4F46E5" 
+      text-anchor="middle"
+    >
+      CRM
+    </text>
+
+    <!-- Subtitle / Positioning -->
+    <text 
+      x="1" 
+      y="38" 
+      font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+      font-size="9.5" 
+      font-weight="600" 
+      letter-spacing="0.16em" 
+      class="venus-sub-text"
+      fill="#64748B"
+    >
+      STUDENT WORKFLOW ENGINE
+    </text>
+  </g>
+</svg>

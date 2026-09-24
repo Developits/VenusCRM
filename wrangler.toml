@@ -1,0 +1,11 @@
+name = "venus-crm"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-09-22"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "venus-crm"
+database_id = "84e7dcda-c8ae-45dc-be03-360928be5f44"
+
+[vars]
+AGENCY_TIMEZONE = "Europe/Rome"
