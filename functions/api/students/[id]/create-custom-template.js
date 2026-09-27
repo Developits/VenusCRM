@@ -32,6 +32,14 @@ export async function onRequestPost(context) {
       return jsonError('Template name is required', 400);
     }
 
+    const trimmedName = name.trim();
+    const dup = await context.env.DB.prepare(
+      "SELECT id FROM templates WHERE LOWER(name) = LOWER(?) AND archived_at IS NULL"
+    ).bind(trimmedName).first();
+    if (dup) {
+      return jsonError(`A template named "${trimmedName}" already exists.`, 409);
+    }
+
     const academicYear = academic_year !== undefined && academic_year !== null && !isNaN(Number(academic_year))
       ? parseInt(academic_year, 10)
       : (student.academic_year || null);
@@ -138,11 +146,11 @@ export async function onRequestPost(context) {
           `).bind(
             tsbId, ttkId, sub.name, sub.description || '', sub.priority || 'green',
             sub.assigned_user_id || null, sub.duration_days || 1, sub.dependency_type || 'none',
-            depTmplTaskId, depTmplSubtaskId, sub.opening_date || null, sub.deadline_date || '2026-12-31', subPos
+            depTmplTaskId, depTmplSubtaskId, sub.opening_date || null, sub.deadline_date || `${academicYear || new Date().getFullYear()}-12-31`, subPos
           )
         );
 
-        const effectiveYear = academicYear || 2026;
+        const effectiveYear = academicYear || new Date().getFullYear();
         let deadlineDate = `${effectiveYear}-12-31`;
         if (sub.deadline_date) {
           deadlineDate = sub.deadline_date.length === 5 ? `${effectiveYear}-${sub.deadline_date}` : sub.deadline_date;

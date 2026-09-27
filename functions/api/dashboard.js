@@ -15,7 +15,6 @@ import {
   calculateDueMath,
   formatDeadlineStatus,
   evaluateIsOpen,
-  rankStudents,
   getTodayInTimezone,
 } from '../_shared/db.js';
 
@@ -210,11 +209,8 @@ export async function onRequestGet(context) {
       }
     }
 
-    // 7. Execute Multi-Tier Student Ranking (§6.3) & Subtask Sorting (§6.4) on slice
     const studentsArray = Array.from(studentsMap.values());
-    const rankedStudents = rankStudents(studentsArray, todayStr);
-
-    return jsonSuccess({ students: rankedStudents }, 200);
+    return jsonSuccess({ students: studentsArray }, 200);
   } catch (err) {
     return jsonError(err.message || 'Failed to fetch dashboard data', 500);
   }

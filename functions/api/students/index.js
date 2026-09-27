@@ -50,6 +50,15 @@ export async function onRequestPost(context) {
     }
 
     const name = body.name.trim();
+
+    // Check duplicate student name (case-insensitive)
+    const existing = await context.env.DB.prepare(
+      'SELECT id FROM students WHERE name = ? COLLATE NOCASE'
+    ).bind(name).first();
+    if (existing) {
+      return jsonError('A student with this name already exists', 409);
+    }
+
     const templateId = body.template_id || null;
     const academicYear = body?.academic_year !== undefined && body?.academic_year !== null && !isNaN(Number(body.academic_year))
       ? parseInt(body.academic_year, 10)
@@ -133,7 +142,10 @@ export async function onRequestPost(context) {
         );
       }
 
-      await context.env.DB.batch(statements);
+      const CHUNK_SIZE = 50;
+      for (let i = 0; i < statements.length; i += CHUNK_SIZE) {
+        await context.env.DB.batch(statements.slice(i, i + CHUNK_SIZE));
+      }
 
       const todayStr = getTodayInTimezone(context.env?.AGENCY_TIMEZONE || 'Europe/Rome');
       await updateComputedColumns(context.env.DB, studentId, todayStr);

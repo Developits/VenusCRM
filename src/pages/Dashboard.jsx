@@ -149,10 +149,20 @@ export default function Dashboard() {
 }
 
 function StudentRow({ student, onToggle, isLast }) {
+  const [expanded, setExpanded] = useState(false);
   const subtasks = student.subtasks || [];
   const open = subtasks.filter(s => s.is_open && !s.is_completed);
   const notOpen = subtasks.filter(s => !s.is_open && !s.is_completed);
   const completed = subtasks.filter(s => s.is_completed);
+
+  const VISIBLE_LIMIT = 3;
+  const visibleOpen = expanded ? open : open.slice(0, VISIBLE_LIMIT);
+  const remainingSlots = Math.max(0, VISIBLE_LIMIT - visibleOpen.length);
+  const visibleNotOpen = expanded ? notOpen : notOpen.slice(0, remainingSlots);
+  const visibleCompleted = expanded ? completed : (open.length === 0 && notOpen.length === 0 ? completed.slice(0, VISIBLE_LIMIT) : []);
+
+  const visibleCount = visibleOpen.length + visibleNotOpen.length + visibleCompleted.length;
+  const hiddenCount = subtasks.length - visibleCount;
 
   return (
     <div className={`grid md:grid-cols-[220px_1fr] gap-0 ${!isLast ? 'border-b border-outline-variant dark:border-zinc-800' : ''}`}>
@@ -173,17 +183,41 @@ function StudentRow({ student, onToggle, isLast }) {
 
       {/* Subtasks */}
       <div className="px-4 pb-3 pt-1 md:pt-3 space-y-0 divide-y divide-outline-variant/40 dark:divide-zinc-800">
-        {open.map(sub => (
+        {visibleOpen.map(sub => (
           <SubtaskRow key={sub.id} subtask={sub} onToggle={onToggle} />
         ))}
-        {notOpen.map(sub => (
+        {visibleNotOpen.map(sub => (
           <SubtaskRow key={sub.id} subtask={sub} onToggle={onToggle} />
         ))}
-        {completed.map(sub => (
+        {visibleCompleted.map(sub => (
           <SubtaskRow key={sub.id} subtask={sub} onToggle={onToggle} />
         ))}
         {subtasks.length === 0 && (
           <p className="text-xs text-on-surface-variant dark:text-zinc-500 italic py-1">No tasks assigned</p>
+        )}
+        {hiddenCount > 0 && (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="flex items-center gap-1 text-xs text-secondary hover:underline font-medium focus:outline-none"
+            >
+              <span className="material-symbols-outlined text-[15px]">expand_more</span>
+              Show {hiddenCount} more {hiddenCount === 1 ? 'task' : 'tasks'}…
+            </button>
+          </div>
+        )}
+        {expanded && subtasks.length > VISIBLE_LIMIT && (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="flex items-center gap-1 text-xs text-on-surface-variant dark:text-zinc-400 hover:text-on-surface dark:hover:text-zinc-200 hover:underline focus:outline-none"
+            >
+              <span className="material-symbols-outlined text-[15px]">expand_less</span>
+              Show less
+            </button>
+          </div>
         )}
       </div>
     </div>

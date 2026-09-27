@@ -8,17 +8,21 @@ import DeadlineStatus from './DeadlineStatus.jsx';
 
 export default function SubtaskRow({ subtask, onToggle, compact = false }) {
   const isCompleted = Boolean(subtask.is_completed);
+  const isOpen = subtask.is_open !== false;
+  const isLocked = !isOpen && !isCompleted;
 
   return (
-    <div className={`flex items-start gap-2 py-1.5 ${compact ? '' : 'px-0'}`}>
+    <div className={`flex items-start gap-2 py-1.5 ${compact ? '' : 'px-0'} ${isLocked ? 'opacity-75' : ''}`}>
       <button
-        onClick={() => onToggle && onToggle(subtask.id, isCompleted)}
-        className="mt-0.5 flex-shrink-0 focus:outline-none"
-        aria-label={isCompleted ? 'Mark incomplete' : 'Mark complete'}
+        disabled={isLocked}
+        onClick={() => !isLocked && onToggle && onToggle(subtask.id, isCompleted)}
+        className={`mt-0.5 flex-shrink-0 focus:outline-none ${isLocked ? 'cursor-not-allowed' : ''}`}
+        aria-label={isLocked ? 'Not open yet — prerequisite not completed' : isCompleted ? 'Mark incomplete' : 'Mark complete'}
+        title={isLocked ? 'Not open yet — prerequisite not completed' : undefined}
       >
         <span
           className={`material-symbols-outlined text-[20px] transition-colors
-            ${isCompleted ? 'text-urgency-green icon-filled' : 'text-outline hover:text-secondary dark:text-zinc-500'}`}
+            ${isCompleted ? 'text-urgency-green icon-filled' : isLocked ? 'text-outline/40 dark:text-zinc-600' : 'text-outline hover:text-secondary dark:text-zinc-500'}`}
         >
           {isCompleted ? 'check_circle' : 'radio_button_unchecked'}
         </span>

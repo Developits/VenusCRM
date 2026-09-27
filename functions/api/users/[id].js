@@ -19,6 +19,9 @@ export async function onRequestDelete(context) {
     }
 
     const userId = context.params.id;
+    if (userId === authUser.id) {
+      return jsonError('Cannot delete your own account', 400);
+    }
     const user = await context.env.DB.prepare('SELECT id FROM users WHERE id = ?')
       .bind(userId)
       .first();

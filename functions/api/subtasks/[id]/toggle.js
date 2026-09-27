@@ -56,6 +56,24 @@ export async function onRequestPatch(context) {
       newStatus = subtask.is_completed ? 0 : 1;
     }
 
+    const todayStr = getTodayInTimezone(env.AGENCY_TIMEZONE || 'Europe/Rome');
+
+    // Guard against completing an unopened subtask
+    if (newStatus === 1) {
+      const [studentTasksRes, studentSubtasksRes] = await Promise.all([
+        env.DB.prepare('SELECT id, is_completed FROM student_tasks WHERE student_id = ?').bind(subtask.student_id).all(),
+        env.DB.prepare('SELECT id, is_completed, dependency_type, dependency_task_id, dependency_subtask_id, opening_date FROM student_subtasks WHERE student_id = ?').bind(subtask.student_id).all(),
+      ]);
+
+      const tasksMap = new Map((studentTasksRes.results || []).map((t) => [t.id, t]));
+      const subtasksMap = new Map((studentSubtasksRes.results || []).map((s) => [s.id, s]));
+
+      const isOpen = evaluateIsOpen(subtask, tasksMap, subtasksMap, todayStr);
+      if (!isOpen) {
+        return jsonError('Cannot complete this task — it is not open yet.', 409);
+      }
+    }
+
     // R12: Guard against unchecking if a dependent subtask is already completed
     if (newStatus === 0) {
       const blockingDependent = await env.DB.prepare(
@@ -123,7 +141,6 @@ export async function onRequestPatch(context) {
     await env.DB.batch(statements);
 
     // Refresh computed columns in D1
-    const todayStr = getTodayInTimezone(env.AGENCY_TIMEZONE || 'Europe/Rome');
     await updateComputedColumns(env.DB, subtask.student_id, todayStr);
 
     // 6. Query updated subtask and parent task records

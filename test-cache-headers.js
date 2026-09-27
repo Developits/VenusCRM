@@ -5,6 +5,8 @@ import { onRequestPost as postStudent } from './functions/api/students/index.js'
 import { signJwt, createAuthCookie } from './functions/_shared/auth.js';
 import { api } from './src/api.js';
 
+const TEST_JWT_SECRET = 'venus_crm_test_jwt_secret_key_32_bytes_min_2026';
+
 console.log('Running comprehensive cache headers and student lifecycle verification...');
 
 // 1. Check buildHeaders default Cache-Control, Pragma, and Expires
@@ -16,13 +18,13 @@ assert.equal(
 );
 assert.equal(
   defaultHeaders.get('Pragma'),
-  'no-cache',
-  'buildHeaders should default to Pragma: no-cache'
+  null,
+  'buildHeaders should default to no Pragma header'
 );
 assert.equal(
   defaultHeaders.get('Expires'),
-  '0',
-  'buildHeaders should default to Expires: 0'
+  null,
+  'buildHeaders should default to no Expires header'
 );
 assert.equal(
   defaultHeaders.get('Content-Type'),
@@ -61,13 +63,13 @@ assert.equal(
 );
 assert.equal(
   successRes.headers.get('Pragma'),
-  'no-cache',
-  'jsonSuccess should have Pragma: no-cache'
+  null,
+  'jsonSuccess should not have Pragma'
 );
 assert.equal(
   successRes.headers.get('Expires'),
-  '0',
-  'jsonSuccess should have Expires: 0'
+  null,
+  'jsonSuccess should not have Expires'
 );
 
 const errorRes = jsonError('bad request', 400);
@@ -78,17 +80,17 @@ assert.equal(
 );
 assert.equal(
   errorRes.headers.get('Pragma'),
-  'no-cache',
-  'jsonError should have Pragma: no-cache'
+  null,
+  'jsonError should not have Pragma'
 );
 assert.equal(
   errorRes.headers.get('Expires'),
-  '0',
-  'jsonError should have Expires: 0'
+  null,
+  'jsonError should not have Expires'
 );
 
 // 4. Check dashboard onRequestGet returns no-store (and NOT max-age=60)
-const testToken = await signJwt({ sub: 'user-1', name: 'Admin', role: 'admin' });
+const testToken = await signJwt({ sub: 'user-1', name: 'Admin', role: 'admin' }, TEST_JWT_SECRET);
 const authCookie = createAuthCookie(testToken);
 
 const emptyReq = new Request('http://localhost/api/dashboard', {
@@ -97,6 +99,7 @@ const emptyReq = new Request('http://localhost/api/dashboard', {
 const emptyRes = await getDashboard({
   request: emptyReq,
   env: {
+    JWT_SECRET: TEST_JWT_SECRET,
     AGENCY_TIMEZONE: 'Europe/Rome',
     DB: {
       prepare: () => ({
@@ -115,13 +118,13 @@ assert.equal(
 );
 assert.equal(
   emptyRes.headers.get('Pragma'),
-  'no-cache',
-  'empty dashboard response must have Pragma: no-cache'
+  null,
+  'empty dashboard response should not have Pragma'
 );
 assert.equal(
   emptyRes.headers.get('Expires'),
-  '0',
-  'empty dashboard response must have Expires: 0'
+  null,
+  'empty dashboard response should not have Expires'
 );
 
 // Test populated results branch
@@ -131,6 +134,7 @@ const populatedReq = new Request('http://localhost/api/dashboard', {
 const populatedRes = await getDashboard({
   request: populatedReq,
   env: {
+    JWT_SECRET: TEST_JWT_SECRET,
     AGENCY_TIMEZONE: 'Europe/Rome',
     DB: {
       prepare: (sql) => ({
@@ -191,14 +195,14 @@ try {
     'api.js request should explicitly specify cache: no-store'
   );
   assert.equal(
-    fetchOptionsPassed.headers['Cache-Control'],
-    'no-cache',
-    'api.js request should specify Cache-Control: no-cache'
+    fetchOptionsPassed.headers?.['Cache-Control'],
+    undefined,
+    'api.js request should not specify Cache-Control header'
   );
   assert.equal(
-    fetchOptionsPassed.headers['Pragma'],
-    'no-cache',
-    'api.js request should specify Pragma: no-cache'
+    fetchOptionsPassed.headers?.['Pragma'],
+    undefined,
+    'api.js request should not specify Pragma header'
   );
 } finally {
   globalThis.fetch = originalFetch;
@@ -287,6 +291,7 @@ const createStudentReq = new Request('http://localhost/api/students', {
 const createRes = await postStudent({
   request: createStudentReq,
   env: {
+    JWT_SECRET: TEST_JWT_SECRET,
     AGENCY_TIMEZONE: 'Europe/Rome',
     DB: mockDb,
   },

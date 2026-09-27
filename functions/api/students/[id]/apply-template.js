@@ -128,8 +128,10 @@ export async function onRequestPost(context) {
       );
     }
 
-    // Execute atomically
-    await context.env.DB.batch(statements);
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < statements.length; i += CHUNK_SIZE) {
+      await context.env.DB.batch(statements.slice(i, i + CHUNK_SIZE));
+    }
 
     const todayStr = getTodayInTimezone(context.env.AGENCY_TIMEZONE || 'Europe/Rome');
     await updateComputedColumns(context.env.DB, studentId, todayStr);

@@ -5,14 +5,17 @@
  * POST /api/students to create.
  */
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api.js';
 import AddStudentModal from '../components/AddStudentModal.jsx';
+import EditStudentModal from '../components/EditStudentModal.jsx';
 
 export default function Students() {
+  const { user } = useOutletContext() || {};
   const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
+  const [editingStudent, setEditingStudent] = useState(null);
   const navigate = useNavigate();
 
   const { data, isLoading: loading } = useQuery({
@@ -115,6 +118,21 @@ export default function Students() {
                 </span>
                 <span className="text-on-surface-variant dark:text-zinc-600"> / {(s.subtasks || []).length} total</span>
               </div>
+              {user?.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setEditingStudent(s);
+                  }}
+                  className="p-1 text-on-surface-variant dark:text-zinc-500 hover:text-secondary transition-colors rounded"
+                  title="Edit student name"
+                  aria-label="Edit student name"
+                >
+                  <span className="material-symbols-outlined text-[18px]">edit</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={e => handleDelete(e, s.id, s.name)}
@@ -127,6 +145,18 @@ export default function Students() {
             </Link>
           ))}
         </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingStudent && (
+        <EditStudentModal
+          isOpen={Boolean(editingStudent)}
+          onClose={() => setEditingStudent(null)}
+          student={editingStudent}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+          }}
+        />
       )}
     </div>
   );

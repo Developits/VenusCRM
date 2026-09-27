@@ -38,12 +38,6 @@ export function buildHeaders(headers = {}) {
   if (!responseHeaders.has('Cache-Control')) {
     responseHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   }
-  if (!responseHeaders.has('Pragma')) {
-    responseHeaders.set('Pragma', 'no-cache');
-  }
-  if (!responseHeaders.has('Expires')) {
-    responseHeaders.set('Expires', '0');
-  }
   return responseHeaders;
 }
 

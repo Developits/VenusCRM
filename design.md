@@ -66,6 +66,7 @@ erDiagram
 - **Template Subtask**: Default actionable task item (`id`, `template_task_id`, `name`, `description`, `priority`, `assigned_user_id`, `duration_days`, `dependency_type`, `dependency_task_id`, `dependency_subtask_id`, `opening_date`, `deadline_date`, `position`). `opening_date` and `deadline_date` store month-day strings in `MM-DD` text format (year-agnostic) to enable template reuse across annual cycles.
 - **Student Task**: Live parent task instance (`id`, `student_id`, `template_task_id`, `name`, `description`, `position`, `is_completed`, `completed_at`).
 - **Student Subtask**: Live subtask instance or standalone subtask (`id`, `student_id`, `student_task_id`, `template_subtask_id`, `is_standalone`, `name`, `description`, `priority`, `assigned_user_id`, `duration_days`, `dependency_type`, `dependency_task_id`, `dependency_subtask_id`, `opening_date`, `deadline_date`, `position`, `is_completed`, `completed_at`).
+- **Instant Task**: Quick team-member-specific task with no student association (`id`, `name`, `description`, `priority`, `assigned_user_id`, `duration_days`, `start_date`, `deadline_date`, `is_completed`, `completed_at`, `created_by`). Always open (no dependency chain). Visible only on the TaskList page. `deadline_date` = `start_date + duration_days`, computed server-side at creation time.
 
 ## 6. Workflow & Dynamic Ranking Engine
 
@@ -271,6 +272,24 @@ CREATE INDEX IF NOT EXISTS idx_student_subtasks_student_comp ON student_subtasks
 CREATE INDEX IF NOT EXISTS idx_student_subtasks_deadline ON student_subtasks(deadline_date);
 CREATE INDEX IF NOT EXISTS idx_student_subtasks_assigned ON student_subtasks(assigned_user_id);
 CREATE INDEX IF NOT EXISTS idx_student_subtasks_computed ON student_subtasks(computed_is_open, computed_due_days);
+
+CREATE TABLE IF NOT EXISTS instant_tasks (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    priority TEXT NOT NULL CHECK(priority IN ('red', 'yellow', 'green')) DEFAULT 'red',
+    assigned_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    duration_days INTEGER NOT NULL DEFAULT 1 CHECK(duration_days >= 1),
+    start_date TEXT NOT NULL,
+    deadline_date TEXT NOT NULL,
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_instant_tasks_assignee ON instant_tasks(assigned_user_id, is_completed);
+CREATE INDEX IF NOT EXISTS idx_instant_tasks_deadline ON instant_tasks(deadline_date);
 ```
 
 ## 9. API Routes
@@ -295,6 +314,10 @@ CREATE INDEX IF NOT EXISTS idx_student_subtasks_computed ON student_subtasks(com
 | `PATCH` | `/api/subtasks/:id/toggle` | Toggle subtask completion status, cascades parent task & dependencies. |
 | `PATCH` | `/api/subtasks/:id` | Edit subtask details. |
 | `DELETE` | `/api/subtasks/:id` | Delete subtask. |
+| `GET` | `/api/instant-tasks` | List all instant tasks (TaskList page only). |
+| `POST` | `/api/instant-tasks` | Create an instant task (any authenticated user). |
+| `PATCH` | `/api/instant-tasks/:id/toggle` | Toggle instant task completion (no cascade). |
+
 
 ## 10. Edge Cases Matrix
 

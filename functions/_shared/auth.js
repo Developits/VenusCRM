@@ -12,7 +12,6 @@
  * Zero external dependencies — pure W3C Web Cryptography API.
  */
 
-export const DEFAULT_JWT_SECRET = 'venus_crm_test_jwt_secret_key_32_bytes_min_2026';
 export const TOKEN_EXPIRY_SECONDS = 7 * 24 * 3600; // 7 days (604,800 seconds)
 
 // ============================================================================
@@ -167,19 +166,7 @@ export async function verifyPassword(password, stored) {
     return true;
   }
 
-  // 2. Compatibility check: salt as UTF-8 string bytes (interoperability with test fixtures)
-  const stringSaltBits = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: encoder.encode(saltHex),
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    256
-  );
-
-  return timingSafeEqualBytes(new Uint8Array(stringSaltBits), expectedBytes);
+  return false;
 }
 
 // ============================================================================
@@ -193,7 +180,8 @@ export async function verifyPassword(password, stored) {
  * @param {string} [secret]
  * @returns {Promise<string>}
  */
-export async function signJwt(payload, secret = DEFAULT_JWT_SECRET) {
+export async function signJwt(payload, secret) {
+  if (!secret) throw new Error('JWT_SECRET is required');
   const header = { alg: 'HS256', typ: 'JWT' };
   const exp = payload.exp || Math.floor(Date.now() / 1000) + TOKEN_EXPIRY_SECONDS;
   const tokenPayload = { ...payload, exp };
@@ -227,7 +215,8 @@ export async function signJwt(payload, secret = DEFAULT_JWT_SECRET) {
  * @param {string} [secret]
  * @returns {Promise<object|null>} Decoded payload if valid and unexpired, else null
  */
-export async function verifyJwt(token, secret = DEFAULT_JWT_SECRET) {
+export async function verifyJwt(token, secret) {
+  if (!secret) return null;
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
@@ -327,6 +316,9 @@ export function getAuthToken(request) {
 export async function getAuthUser(context) {
   const token = getAuthToken(context.request);
   if (!token) return null;
-  const secret = context.env?.JWT_SECRET || DEFAULT_JWT_SECRET;
-  return await verifyJwt(token, secret);
+  const secret = context.env?.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET env var is required — set it in Cloudflare dashboard');
+  const payload = await verifyJwt(token, secret);
+  if (!payload) return null;
+  return { ...payload, id: payload.sub };
 }

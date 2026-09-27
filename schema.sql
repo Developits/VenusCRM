@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE INDEX IF NOT EXISTS idx_students_name ON students(name COLLATE NOCASE);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_name_unique ON students(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_students_template ON students(template_id);
 CREATE INDEX IF NOT EXISTS idx_students_academic_year ON students(academic_year);
 
@@ -151,3 +151,27 @@ CREATE INDEX IF NOT EXISTS idx_student_subtasks_deadline ON student_subtasks(dea
 CREATE INDEX IF NOT EXISTS idx_student_subtasks_assigned ON student_subtasks(assigned_user_id);
 -- ponytail: compound index enables direct SQL scan for computed ranking and pagination
 CREATE INDEX IF NOT EXISTS idx_student_subtasks_computed ON student_subtasks(computed_is_open, computed_due_days);
+
+-- ============================================================================
+-- 8. INSTANT TASKS
+-- Team-member-specific quick tasks not linked to any student.
+-- Always open (no dependency columns). start_date = creation date (YYYY-MM-DD).
+-- deadline_date = start_date + duration_days (computed at INSERT time).
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS instant_tasks (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    priority TEXT NOT NULL CHECK(priority IN ('red', 'yellow', 'green')) DEFAULT 'red',
+    assigned_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    duration_days INTEGER NOT NULL DEFAULT 1 CHECK(duration_days >= 1),
+    start_date TEXT NOT NULL,       -- YYYY-MM-DD, set to creation date
+    deadline_date TEXT NOT NULL,    -- YYYY-MM-DD, = start_date + duration_days
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_instant_tasks_assignee ON instant_tasks(assigned_user_id, is_completed);
+CREATE INDEX IF NOT EXISTS idx_instant_tasks_deadline ON instant_tasks(deadline_date);

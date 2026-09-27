@@ -22,15 +22,21 @@ export default function AddStudentModal({ isOpen, onClose, onSuccess, from = '/'
   const [templateId, setTemplateId] = useState('');
   const [customTemplateName, setCustomTemplateName] = useState('');
   const [templates, setTemplates] = useState([]);
+  const [existingStudents, setExistingStudents] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Fetch templates when modal is opened
+  // Fetch templates and existing students when modal is opened
   useEffect(() => {
     if (isOpen) {
       api.get('/api/templates')
         .then((res) => {
           if (res?.templates) setTemplates(res.templates);
+        })
+        .catch(() => {});
+      api.get('/api/students')
+        .then((res) => {
+          if (res?.students) setExistingStudents(res.students);
         })
         .catch(() => {});
     }
@@ -62,8 +68,14 @@ export default function AddStudentModal({ isOpen, onClose, onSuccess, from = '/'
 
   const isCustom = templateId === '__custom__';
   const hasValidYear = academicYear !== '' && !isNaN(Number(academicYear));
+  const trimmedName = name.trim();
+  const isDuplicate = Boolean(
+    trimmedName &&
+    existingStudents.some((s) => s.name?.trim().toLowerCase() === trimmedName.toLowerCase())
+  );
   const isValid = Boolean(
-    name.trim() &&
+    trimmedName &&
+    !isDuplicate &&
     hasValidYear &&
     templateId &&
     (!isCustom || customTemplateName.trim())
@@ -161,8 +173,18 @@ export default function AddStudentModal({ isOpen, onClose, onSuccess, from = '/'
               placeholder="e.g. John Doe"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant dark:border-zinc-700 bg-surface dark:bg-zinc-800 text-on-surface dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/40"
+              className={`w-full rounded-lg border bg-surface dark:bg-zinc-800 text-on-surface dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+                isDuplicate
+                  ? 'border-urgency-yellow dark:border-yellow-500 focus:ring-urgency-yellow/40'
+                  : 'border-outline-variant dark:border-zinc-700 focus:ring-secondary/40'
+              }`}
             />
+            {isDuplicate && (
+              <p className="text-xs text-urgency-yellow dark:text-yellow-400 flex items-center gap-1 mt-1">
+                <span className="material-symbols-outlined text-[14px]">warning</span>
+                A student with this name already exists. Student names must be unique.
+              </p>
+            )}
           </div>
 
           {/* Academic Year */}

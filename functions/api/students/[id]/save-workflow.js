@@ -57,7 +57,15 @@ export async function onRequestPost(context) {
     // =========================================================================
     if (mode === 'fork') {
       const newTemplateId = generateId();
-      const templateTitle = template_name || new_template_name || `Custom - ${student.name}`;
+      const templateTitle = (template_name || new_template_name || `Custom - ${student.name}`).trim();
+
+      const dup = await context.env.DB.prepare(
+        "SELECT id FROM templates WHERE LOWER(name) = LOWER(?) AND archived_at IS NULL"
+      ).bind(templateTitle).first();
+      if (dup) {
+        return jsonError(`A template named "${templateTitle}" already exists.`, 409);
+      }
+
       const statements = [];
 
       // 1. Create new decoupled template
@@ -130,7 +138,7 @@ export async function onRequestPost(context) {
             `).bind(
               tsbId, ttkId, s.name, s.description || '', s.priority || 'green',
               s.assigned_user_id || null, s.duration_days || 1, s.dependency_type || 'none',
-              depTmplTaskId, depTmplSubtaskId, s.opening_date || null, s.deadline_date || '2026-12-31', subPos
+              depTmplTaskId, depTmplSubtaskId, s.opening_date || null, s.deadline_date || `${student.academic_year || new Date().getFullYear()}-12-31`, subPos
             )
           );
           statements.push(
@@ -142,7 +150,7 @@ export async function onRequestPost(context) {
               ssbId, studentId, stkId, tsbId, s.name, s.description || '',
               s.priority || 'green', s.assigned_user_id || null, s.duration_days || 1,
               s.dependency_type || 'none', depStudTaskId, depStudSubtaskId,
-              s.opening_date || null, s.deadline_date || '2026-12-31', subPos
+              s.opening_date || null, s.deadline_date || `${student.academic_year || new Date().getFullYear()}-12-31`, subPos
             )
           );
         }
@@ -405,7 +413,7 @@ export async function onRequestPost(context) {
             `).bind(
               tsbId, ttkId, s.name, s.description || '', s.priority || 'green',
               s.assigned_user_id || null, s.duration_days || 1, s.dependency_type || 'none',
-              depTmplTaskId, depTmplSubtaskId, s.opening_date || null, s.deadline_date || '2026-12-31', subPos
+              depTmplTaskId, depTmplSubtaskId, s.opening_date || null, s.deadline_date || `${new Date().getFullYear()}-12-31`, subPos
             )
           );
         }
@@ -448,7 +456,7 @@ export async function onRequestPost(context) {
             const depStudTaskId = s.dependency_task_id ? getOrCreate(studentTaskMap, s.dependency_task_id) : null;
             const depStudSubtaskId = s.dependency_subtask_id ? getOrCreate(studentSubtaskMap, s.dependency_subtask_id) : null;
 
-            let deadlineDate = s.deadline_date || '2026-12-31';
+            let deadlineDate = s.deadline_date || `${st.academic_year || new Date().getFullYear()}-12-31`;
             if (st.academic_year && deadlineDate && deadlineDate.length === 5) {
               deadlineDate = `${st.academic_year}-${deadlineDate}`;
             }

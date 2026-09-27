@@ -11,13 +11,9 @@ async function request(method, path, body) {
     method,
     credentials: 'include',
     cache: 'no-store',
-    headers: {
-      'Cache-Control': 'no-cache',
-      'Pragma': 'no-cache',
-    },
   };
   if (body !== undefined) {
-    opts.headers['Content-Type'] = 'application/json';
+    opts.headers = { 'Content-Type': 'application/json' };
     opts.body = JSON.stringify(body);
   }
 

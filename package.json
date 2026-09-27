@@ -8,9 +8,10 @@
     "pages:dev": "wrangler pages dev dist",
     "build": "vite build",
     "preview": "wrangler pages dev dist",
-    "test": "node test-cache-headers.js"
+    "test": "node test-cache-headers.js && node test-student-uniqueness.js && node test-instant-tasks.js && node test-lock-unopened.js"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
     "@tanstack/react-query": "^5.103.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

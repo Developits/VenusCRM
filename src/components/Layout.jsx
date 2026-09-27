@@ -3,7 +3,7 @@
  * Shell: top nav on desktop, bottom tab bar on mobile.
  * Reads /api/auth/me for current user.
  */
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 
@@ -15,12 +15,15 @@ const NAV_ITEMS = [
 ];
 
 export default function Layout() {
-  const [user, setUser] = useState(null);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    api.get('/api/auth/me').then(d => d && setUser(d.user)).catch(() => {});
-  }, []);
+  const { data: meData } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get('/api/auth/me'),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const user = meData?.user ?? null;
 
   async function handleLogout() {
     await api.post('/api/auth/logout').catch(() => {});
