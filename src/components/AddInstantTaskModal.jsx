@@ -16,7 +16,8 @@ const PRIORITY_OPTIONS = [
   { value: 'green', label: 'Low', color: 'text-urgency-green' },
 ];
 
-export default function AddInstantTaskModal({ isOpen, onClose, onSuccess }) {
+export default function AddInstantTaskModal({ isOpen, onClose, onSuccess, initialTask = null }) {
+  const isEdit = Boolean(initialTask?.id);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
@@ -37,18 +38,26 @@ export default function AddInstantTaskModal({ isOpen, onClose, onSuccess }) {
     }
   }, [isOpen]);
 
-  // Reset form on close
+  // Sync or reset form on open/close
   useEffect(() => {
-    if (!isOpen) {
-      setName('');
-      setDescription('');
-      setAssigneeId('');
-      setDuration(1);
-      setPriority('red');
+    if (isOpen) {
+      if (initialTask) {
+        setName(initialTask.name || '');
+        setDescription(initialTask.description || '');
+        setAssigneeId(initialTask.assigned_user_id || '');
+        setDuration(initialTask.duration_days || 1);
+        setPriority(initialTask.priority || 'red');
+      } else {
+        setName('');
+        setDescription('');
+        setAssigneeId('');
+        setDuration(1);
+        setPriority('red');
+      }
       setError('');
       setSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, initialTask]);
 
   // Close on Escape
   useEffect(() => {
@@ -70,17 +79,25 @@ export default function AddInstantTaskModal({ isOpen, onClose, onSuccess }) {
     setError('');
 
     try {
-      const res = await api.post('/api/instant-tasks', {
+      const payload = {
         name: name.trim(),
         description: description.trim(),
         assigned_user_id: assigneeId,
         duration_days: Number(duration),
         priority,
-      });
+      };
+
+      let res;
+      if (isEdit) {
+        res = await api.patch(`/api/instant-tasks/${initialTask.id}`, payload);
+      } else {
+        res = await api.post('/api/instant-tasks', payload);
+      }
+
       onClose();
       if (onSuccess) onSuccess(res);
     } catch (err) {
-      setError(err.message || 'Failed to add task');
+      setError(err.message || (isEdit ? 'Failed to update task' : 'Failed to add task'));
     } finally {
       setSubmitting(false);
     }
@@ -93,7 +110,7 @@ export default function AddInstantTaskModal({ isOpen, onClose, onSuccess }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
       <div className="bg-surface-container-lowest dark:bg-zinc-900 rounded-2xl shadow-xl w-full max-w-md p-5 border border-outline-variant dark:border-zinc-800">
         <h2 className="font-semibold text-base mb-4 text-on-surface dark:text-zinc-100">
-          Add Instant Task
+          {isEdit ? 'Edit Instant Task' : 'Add Instant Task'}
         </h2>
 
         {error && (
@@ -206,7 +223,7 @@ export default function AddInstantTaskModal({ isOpen, onClose, onSuccess }) {
               disabled={!isValid || submitting}
               className="px-3 py-1.5 text-sm bg-secondary text-on-secondary rounded-lg hover:bg-secondary/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? 'Adding…' : 'Add Task'}
+              {submitting ? (isEdit ? 'Saving…' : 'Adding…') : (isEdit ? 'Save Changes' : 'Add Task')}
             </button>
           </div>
         </form>

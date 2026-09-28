@@ -682,7 +682,12 @@ function NoTemplateState({
 // ── Add / Edit Standalone Panel ───────────────────────────
 function AddStandalonePanel({ open, onClose, studentId, initialData, users, stages, allSubs, academicYear, onSaved }) {
   const defaultAssignee = users[0]?.id || '';
-  const empty = { name: '', description: '', priority: 'green', assigned_user_id: defaultAssignee, deadline_date: '', duration_days: 1, dependency_type: 'none', dependency_task_id: '', dependency_subtask_id: '', opening_date: '' };
+  const now = new Date();
+  const defaultYear = academicYear || now.getFullYear();
+  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+  const currentDay = String(now.getDate()).padStart(2, '0');
+  const defaultDeadline = `${defaultYear}-${currentMonth}-${currentDay}`;
+  const empty = { name: '', description: '', priority: 'green', assigned_user_id: defaultAssignee, deadline_date: defaultDeadline, duration_days: 1, dependency_type: 'none', dependency_task_id: '', dependency_subtask_id: '', opening_date: '' };
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
 
@@ -694,7 +699,7 @@ function AddStandalonePanel({ open, onClose, studentId, initialData, users, stag
           description: initialData.description || '',
           priority: initialData.priority || 'green',
           assigned_user_id: initialData.assigned_user_id || users[0]?.id || '',
-          deadline_date: initialData.deadline_date || '',
+          deadline_date: initialData.deadline_date || defaultDeadline,
           duration_days: initialData.duration_days ?? 1,
           dependency_type: initialData.dependency_type || 'none',
           dependency_task_id: initialData.dependency_task_id || '',
@@ -704,11 +709,12 @@ function AddStandalonePanel({ open, onClose, studentId, initialData, users, stag
       } else {
         setForm({
           ...empty,
+          deadline_date: defaultDeadline,
           assigned_user_id: users[0]?.id || '',
         });
       }
     }
-  }, [open, initialData, users]);
+  }, [open, initialData, users, defaultDeadline]);
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
 
@@ -872,14 +878,18 @@ function EditWorkflowPanel({ open, onClose, studentId, stages, users, academicYe
 
   function addTask() {
     const now = Date.now();
-    const defaultYear = academicYear || new Date().getFullYear();
+    const nowDate = new Date();
+    const defaultYear = academicYear || nowDate.getFullYear();
+    const mm = String(nowDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(nowDate.getDate()).padStart(2, '0');
+    const defaultDeadline = `${defaultYear}-${mm}-${dd}`;
     setTasks(prev => [...prev, {
       _key: `new-t-${now}`, id: null, name: '', description: '', position: prev.length,
       subtasks: [{
         _key: `new-s-${now}-0`, id: null, name: '', description: '', priority: 'green',
         assigned_user_id: users[0]?.id || '', duration_days: 1,
         dependency_type: 'none', dependency_task_id: '',
-        dependency_subtask_id: '', opening_date: '', deadline_date: `${defaultYear}-01-01`, position: 0,
+        dependency_subtask_id: '', opening_date: '', deadline_date: defaultDeadline, position: 0,
       }],
     }]);
   }
@@ -894,14 +904,18 @@ function EditWorkflowPanel({ open, onClose, studentId, stages, users, academicYe
 
   function addSubtask(ti) {
     const key = `new-s-${Date.now()}`;
-    const defaultYear = academicYear || new Date().getFullYear();
+    const nowDate = new Date();
+    const defaultYear = academicYear || nowDate.getFullYear();
+    const mm = String(nowDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(nowDate.getDate()).padStart(2, '0');
+    const defaultDeadline = `${defaultYear}-${mm}-${dd}`;
     setTasks(prev => prev.map((t, i) => {
       if (i !== ti) return t;
       return {
         ...t, subtasks: [...t.subtasks, {
           _key: key, id: null, name: '', description: '', priority: 'green',
           assigned_user_id: users[0]?.id || '', duration_days: 1, dependency_type: 'none',
-          dependency_task_id: '', dependency_subtask_id: '', opening_date: '', deadline_date: `${defaultYear}-01-01`, position: t.subtasks.length,
+          dependency_task_id: '', dependency_subtask_id: '', opening_date: '', deadline_date: defaultDeadline, position: t.subtasks.length,
         }],
       };
     }));
@@ -1219,13 +1233,25 @@ const INPUT_CLS = `w-full rounded-lg border border-outline-variant dark:border-z
 // Two selects (Month + Day). Year is always academicYear — user never sees it.
 // Local state tracks partial picks so changing month doesn't reset the parent.
 function DayMonthPicker({ value, onChange, academicYear, className }) {
-  const [selMonth, setSelMonth] = useState(value ? parseInt(value.slice(5, 7), 10) : 1);
-  const [selDay,   setSelDay]   = useState(value ? parseInt(value.slice(8, 10), 10) : 1);
+  const [selMonth, setSelMonth] = useState(() => {
+    if (value) return parseInt(value.slice(5, 7), 10);
+    return new Date().getMonth() + 1;
+  });
+  const [selDay,   setSelDay]   = useState(() => {
+    if (value) return parseInt(value.slice(8, 10), 10);
+    return new Date().getDate();
+  });
 
   // Sync when parent resets value to '' (panel re-open / clear)
   useEffect(() => {
-    if (!value) { setSelMonth(1); setSelDay(1); }
-    else { setSelMonth(parseInt(value.slice(5, 7), 10)); setSelDay(parseInt(value.slice(8, 10), 10)); }
+    if (!value) {
+      const now = new Date();
+      setSelMonth(now.getMonth() + 1);
+      setSelDay(now.getDate());
+    } else {
+      setSelMonth(parseInt(value.slice(5, 7), 10));
+      setSelDay(parseInt(value.slice(8, 10), 10));
+    }
   }, [value]);
 
   const daysInMonth = new Date(academicYear, selMonth, 0).getDate();

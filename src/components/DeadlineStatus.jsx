@@ -12,8 +12,12 @@ export default function DeadlineStatus({ subtask }) {
     return <span className="text-xs text-on-surface-variant italic dark:text-zinc-500">not open yet</span>;
   }
 
+  if (due_days === null || due_days === undefined) {
+    return null;
+  }
+
   // Open & unfinished — use due_days
-  const days = due_days ?? 999;
+  const days = due_days;
 
   if (days <= 0) {
     const abs = Math.abs(days);

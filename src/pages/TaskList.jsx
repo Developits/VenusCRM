@@ -27,6 +27,7 @@ export default function TaskList() {
   const queryClient = useQueryClient();
   const [selectedUser, setSelectedUser] = useState(null);
   const [showAddTask, setShowAddTask] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
 
   const { data, isLoading: dashLoading } = useQuery({
     queryKey: ['dashboard'],
@@ -121,12 +122,56 @@ export default function TaskList() {
     },
   });
 
+  const deleteInstantMutation = useMutation({
+    mutationFn: (taskId) => api.delete(`/api/instant-tasks/${taskId}`),
+    onMutate: async (taskId) => {
+      await queryClient.cancelQueries({ queryKey: ['instant-tasks'] });
+      const previousData = queryClient.getQueryData(['instant-tasks']);
+      queryClient.setQueryData(['instant-tasks'], (old) => {
+        if (!old?.tasks) return old;
+        return {
+          ...old,
+          tasks: old.tasks.filter((t) => t.id !== taskId),
+        };
+      });
+      return { previousData };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previousData) {
+        queryClient.setQueryData(['instant-tasks'], context.previousData);
+      }
+      alert(err.message || 'Failed to delete instant task');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['instant-tasks'] });
+    },
+  });
+
   function handleToggle(subtaskId, wasCompleted, isInstant) {
     if (isInstant) {
       toggleInstantMutation.mutate({ taskId: subtaskId, wasCompleted });
     } else {
       toggleStudentMutation.mutate({ subtaskId, wasCompleted });
     }
+  }
+
+  function handleEditInstant(task) {
+    setEditingTask(task);
+  }
+
+  function handleDeleteInstant(taskId) {
+    if (window.confirm('Are you sure you want to delete this instant task?')) {
+      deleteInstantMutation.mutate(taskId);
+    }
+  }
+
+  // Client-side fallback to compute remaining calendar days if server due_days not yet in cache
+  function getDaysRemaining(deadlineDate) {
+    if (!deadlineDate) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(deadlineDate + 'T00:00:00');
+    return Math.round((target - today) / (1000 * 60 * 60 * 24));
   }
 
   // Build per-user task list: merge student subtasks + instant tasks
@@ -141,16 +186,19 @@ export default function TaskList() {
     }
     for (const it of instantTasks) {
       if (it.assigned_user_id === userId) {
+        const computedDue = (it.due_days !== undefined && it.due_days !== null)
+          ? it.due_days
+          : getDaysRemaining(it.deadline_date);
         // Normalize shape to be compatible with SubtaskRow
         out.push({
           ...it,
           _isInstant: true,
           is_open: true,
           is_standalone: 1,
-          due_days: null,
+          due_days: computedDue,
           deadline_status: null,
-          approximate_due_date: null,
-          approximate_days_remaining: null,
+          approximate_due_date: it.approximate_due_date || null,
+          approximate_days_remaining: it.approximate_days_remaining !== undefined ? it.approximate_days_remaining : null,
         });
       }
     }
@@ -193,9 +241,15 @@ export default function TaskList() {
       </div>
 
       <AddInstantTaskModal
-        isOpen={showAddTask}
-        onClose={() => setShowAddTask(false)}
-        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['instant-tasks'] })}
+        isOpen={showAddTask || Boolean(editingTask)}
+        initialTask={editingTask}
+        onClose={() => {
+          setShowAddTask(false);
+          setEditingTask(null);
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['instant-tasks'] });
+        }}
       />
 
       {/* Mobile: pill switcher */}
@@ -218,14 +272,27 @@ export default function TaskList() {
       {/* Desktop: multi-column */}
       <div className="hidden md:grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(columns.length, 4)}, minmax(0,1fr))` }}>
         {columns.map((col) => (
-          <MemberColumn key={col.id} col={col} onToggle={handleToggle} />
+          <MemberColumn
+            key={col.id}
+            col={col}
+            onToggle={handleToggle}
+            onEditInstant={handleEditInstant}
+            onDeleteInstant={handleDeleteInstant}
+          />
         ))}
       </div>
 
       {/* Mobile: single column for selected user */}
       <div className="md:hidden">
         {columns.filter((c) => c.id === selectedUser).map((col) => (
-          <MemberColumn key={col.id} col={col} onToggle={handleToggle} mobile />
+          <MemberColumn
+            key={col.id}
+            col={col}
+            onToggle={handleToggle}
+            onEditInstant={handleEditInstant}
+            onDeleteInstant={handleDeleteInstant}
+            mobile
+          />
         ))}
       </div>
     </div>
@@ -235,7 +302,7 @@ export default function TaskList() {
 // Sort by deadline_date ascending (YYYY-MM-DD string compare is safe)
 const byDueDate = (a, b) => (a.deadline_date || '9999-99-99').localeCompare(b.deadline_date || '9999-99-99');
 
-function MemberColumn({ col, onToggle, mobile = false }) {
+function MemberColumn({ col, onToggle, onEditInstant, onDeleteInstant, mobile = false }) {
   const open = col.subtasks.filter((s) => s.is_open && !s.is_completed).sort(byDueDate);
   const notOpen = col.subtasks.filter((s) => !s.is_open && !s.is_completed).sort(byDueDate);
   const done = col.subtasks.filter((s) => s.is_completed);
@@ -251,18 +318,42 @@ function MemberColumn({ col, onToggle, mobile = false }) {
 
       <div className="p-2 space-y-1 flex-1 overflow-y-auto max-h-[600px]">
         {open.map((sub) => (
-          <SubtaskCard key={sub.id} sub={sub} onToggle={onToggle} />
+          <SubtaskCard
+            key={sub.id}
+            sub={sub}
+            onToggle={onToggle}
+            onEditInstant={onEditInstant}
+            onDeleteInstant={onDeleteInstant}
+          />
         ))}
         {notOpen.length > 0 && (
           <>
             <div className="text-[10px] uppercase font-semibold text-on-surface-variant dark:text-zinc-500 px-1 pt-2">Not open yet</div>
-            {notOpen.map((sub) => <SubtaskCard key={sub.id} sub={sub} onToggle={onToggle} muted />)}
+            {notOpen.map((sub) => (
+              <SubtaskCard
+                key={sub.id}
+                sub={sub}
+                onToggle={onToggle}
+                onEditInstant={onEditInstant}
+                onDeleteInstant={onDeleteInstant}
+                muted
+              />
+            ))}
           </>
         )}
         {done.length > 0 && (
           <>
             <div className="text-[10px] uppercase font-semibold text-on-surface-variant dark:text-zinc-500 px-1 pt-2">Completed</div>
-            {done.map((sub) => <SubtaskCard key={sub.id} sub={sub} onToggle={onToggle} muted />)}
+            {done.map((sub) => (
+              <SubtaskCard
+                key={sub.id}
+                sub={sub}
+                onToggle={onToggle}
+                onEditInstant={onEditInstant}
+                onDeleteInstant={onDeleteInstant}
+                muted
+              />
+            ))}
           </>
         )}
         {col.subtasks.length === 0 && (
@@ -273,7 +364,7 @@ function MemberColumn({ col, onToggle, mobile = false }) {
   );
 }
 
-function SubtaskCard({ sub, onToggle, muted = false }) {
+function SubtaskCard({ sub, onToggle, onEditInstant, onDeleteInstant, muted = false }) {
   return (
     <div className={`rounded-lg border px-2 py-1.5 ${muted
       ? 'border-outline-variant/50 dark:border-zinc-800 bg-surface-container-low/50 dark:bg-zinc-900/50'
@@ -289,10 +380,32 @@ function SubtaskCard({ sub, onToggle, muted = false }) {
         </Link>
       )}
       {sub._isInstant && (
-        <span className="text-[10px] text-on-surface-variant dark:text-zinc-500 flex items-center gap-0.5 mb-0.5">
-          <span className="material-symbols-outlined text-[11px]">bolt</span>
-          Instant Task
-        </span>
+        <div className="flex items-center justify-between mb-0.5">
+          <span className="text-[10px] text-on-surface-variant dark:text-zinc-500 flex items-center gap-0.5">
+            <span className="material-symbols-outlined text-[11px]">bolt</span>
+            Instant Task
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onEditInstant && onEditInstant(sub)}
+              className="text-on-surface-variant dark:text-zinc-400 hover:text-secondary p-0.5 rounded transition-colors"
+              title="Edit Instant Task"
+              aria-label="Edit Instant Task"
+            >
+              <span className="material-symbols-outlined text-[14px]">edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteInstant && onDeleteInstant(sub.id)}
+              className="text-on-surface-variant dark:text-zinc-400 hover:text-urgency-red p-0.5 rounded transition-colors"
+              title="Delete Instant Task"
+              aria-label="Delete Instant Task"
+            >
+              <span className="material-symbols-outlined text-[14px]">delete</span>
+            </button>
+          </div>
+        </div>
       )}
       <SubtaskRow
         subtask={sub}

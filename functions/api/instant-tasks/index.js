@@ -9,7 +9,7 @@
  */
 
 import { getAuthUser } from '../../_shared/auth.js';
-import { jsonSuccess, jsonError, parseJson, getTodayInTimezone } from '../../_shared/db.js';
+import { jsonSuccess, jsonError, parseJson, getTodayInTimezone, calculateDueMath } from '../../_shared/db.js';
 import { generateId } from '../../_shared/id.js';
 
 /**
@@ -20,6 +20,9 @@ export async function onRequestGet(context) {
   const user = await getAuthUser(context);
   if (!user) return jsonError('Authentication required', 401);
 
+  const tz = context.env.AGENCY_TIMEZONE || 'Europe/Rome';
+  const todayStr = getTodayInTimezone(tz);
+
   const { results } = await context.env.DB.prepare(`
     SELECT it.*, u.name AS assignee_name
     FROM instant_tasks it
@@ -27,7 +30,17 @@ export async function onRequestGet(context) {
     ORDER BY it.deadline_date ASC
   `).all();
 
-  return jsonSuccess({ tasks: results || [] });
+  const tasks = (results || []).map((task) => {
+    const dueMath = calculateDueMath(task.deadline_date, task.duration_days, todayStr);
+    return {
+      ...task,
+      due_days: dueMath.due_days,
+      approximate_due_date: dueMath.approximate_due_date,
+      approximate_days_remaining: dueMath.approximate_days_remaining,
+    };
+  });
+
+  return jsonSuccess({ tasks });
 }
 
 /**
@@ -86,5 +99,14 @@ export async function onRequestPost(context) {
     WHERE it.id = ?
   `).bind(id).first();
 
-  return jsonSuccess({ task: created }, 201);
+  const dueMath = calculateDueMath(created.deadline_date, created.duration_days, start_date);
+
+  return jsonSuccess({
+    task: {
+      ...created,
+      due_days: dueMath.due_days,
+      approximate_due_date: dueMath.approximate_due_date,
+      approximate_days_remaining: dueMath.approximate_days_remaining,
+    },
+  }, 201);
 }

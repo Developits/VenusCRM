@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { onRequestPost as postInstantTask, onRequestGet as getInstantTasks } from './functions/api/instant-tasks/index.js';
 import { onRequestPatch as toggleInstantTask } from './functions/api/instant-tasks/[id]/toggle.js';
+import { onRequestPatch as patchInstantTask, onRequestDelete as deleteInstantTask } from './functions/api/instant-tasks/[id].js';
 import { signJwt, createAuthCookie } from './functions/_shared/auth.js';
 
 console.log('Running instant tasks automated self-check...');
@@ -34,7 +35,7 @@ function createMockDb() {
         const user = usersStore.find((u) => u.id === task.assigned_user_id);
         return { ...task, assignee_name: user?.name || null };
       }
-      if (normSql.includes('SELECT * FROM instant_tasks WHERE id = ?')) {
+      if (normSql.includes('FROM instant_tasks WHERE id = ?')) {
         const [targetId] = args;
         return instantTasksStore.find((t) => t.id === targetId) || null;
       }
@@ -83,6 +84,25 @@ function createMockDb() {
         }
         return { success: true };
       }
+      if (normSql.includes('UPDATE instant_tasks SET name = ?')) {
+        const [name, description, priority, assigned_user_id, duration_days, deadline_date, taskId] = args;
+        const task = instantTasksStore.find((t) => t.id === taskId);
+        if (task) {
+          task.name = name;
+          task.description = description;
+          task.priority = priority;
+          task.assigned_user_id = assigned_user_id;
+          task.duration_days = duration_days;
+          task.deadline_date = deadline_date;
+        }
+        return { success: true };
+      }
+      if (normSql.includes('DELETE FROM instant_tasks WHERE id = ?')) {
+        const [taskId] = args;
+        const idx = instantTasksStore.findIndex((t) => t.id === taskId);
+        if (idx !== -1) instantTasksStore.splice(idx, 1);
+        return { success: true };
+      }
       return { success: true };
     },
   });
@@ -122,6 +142,7 @@ assert.equal(createData.success, true);
 assert.equal(createData.data.task.name, 'Collect Visa Apostille Docs');
 assert.equal(createData.data.task.created_by, 'usrTanver001');
 assert.equal(createData.data.task.assignee_name, 'Tanver');
+assert.equal(typeof createData.data.task.due_days, 'number', 'createData task should include due_days');
 
 // 3. GET /api/instant-tasks -> 200 list
 const listReq = new Request('http://localhost/api/instant-tasks', {
@@ -132,6 +153,7 @@ assert.equal(listRes.status, 200, 'Listing instant tasks should return 200');
 const listData = await listRes.json();
 assert.equal(listData.data.tasks.length, 1);
 assert.equal(listData.data.tasks[0].id, createData.data.task.id);
+assert.equal(typeof listData.data.tasks[0].due_days, 'number', 'listed task must include computed due_days');
 
 // 4. PATCH /api/instant-tasks/:id/toggle -> mark completed
 const toggleReq = new Request(`http://localhost/api/instant-tasks/${createData.data.task.id}/toggle`, {
@@ -146,5 +168,46 @@ const toggleRes = await toggleInstantTask({
 assert.equal(toggleRes.status, 200, 'Toggling instant task should return 200');
 const toggleData = await toggleRes.json();
 assert.equal(toggleData.data.task.is_completed, 1);
+
+// 5. PATCH /api/instant-tasks/:id -> edit task fields
+const editReq = new Request(`http://localhost/api/instant-tasks/${createData.data.task.id}`, {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json', Cookie: memberCookie },
+  body: JSON.stringify({
+    name: 'Collect Visa Apostille Docs (Urgent Update)',
+    duration_days: 5,
+    priority: 'yellow',
+  }),
+});
+const editRes = await patchInstantTask({
+  request: editReq,
+  params: { id: createData.data.task.id },
+  env: { DB: mockDb, JWT_SECRET: TEST_JWT_SECRET },
+});
+assert.equal(editRes.status, 200, 'Editing instant task should return 200');
+const editData = await editRes.json();
+assert.equal(editData.data.task.name, 'Collect Visa Apostille Docs (Urgent Update)');
+assert.equal(editData.data.task.duration_days, 5);
+assert.equal(editData.data.task.priority, 'yellow');
+assert.equal(typeof editData.data.task.due_days, 'number', 'edited task must include computed due_days');
+
+// 6. DELETE /api/instant-tasks/:id -> delete task
+const deleteReq = new Request(`http://localhost/api/instant-tasks/${createData.data.task.id}`, {
+  method: 'DELETE',
+  headers: { Cookie: memberCookie },
+});
+const deleteRes = await deleteInstantTask({
+  request: deleteReq,
+  params: { id: createData.data.task.id },
+  env: { DB: mockDb, JWT_SECRET: TEST_JWT_SECRET },
+});
+assert.equal(deleteRes.status, 200, 'Deleting instant task should return 200');
+const deleteData = await deleteRes.json();
+assert.equal(deleteData.data.id, createData.data.task.id);
+
+// 7. Verify list is empty after deletion
+const finalListRes = await getInstantTasks({ request: listReq, env: { DB: mockDb, JWT_SECRET: TEST_JWT_SECRET } });
+const finalListData = await finalListRes.json();
+assert.equal(finalListData.data.tasks.length, 0, 'Instant task list should be empty after deletion');
 
 console.log('All instant task checks passed successfully!');

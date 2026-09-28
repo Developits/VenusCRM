@@ -7,7 +7,7 @@
  */
 
 import { getAuthUser } from '../../../_shared/auth.js';
-import { jsonSuccess, jsonError } from '../../../_shared/db.js';
+import { jsonSuccess, jsonError, calculateDueMath, getTodayInTimezone } from '../../../_shared/db.js';
 
 export async function onRequestPatch(context) {
   const user = await getAuthUser(context);
@@ -36,5 +36,16 @@ export async function onRequestPatch(context) {
     WHERE it.id = ?
   `).bind(taskId).first();
 
-  return jsonSuccess({ task: updated });
+  const tz = context.env.AGENCY_TIMEZONE || 'Europe/Rome';
+  const todayStr = getTodayInTimezone(tz);
+  const dueMath = calculateDueMath(updated.deadline_date, updated.duration_days, todayStr);
+
+  return jsonSuccess({
+    task: {
+      ...updated,
+      due_days: dueMath.due_days,
+      approximate_due_date: dueMath.approximate_due_date,
+      approximate_days_remaining: dueMath.approximate_days_remaining,
+    },
+  });
 }
