@@ -1097,7 +1097,7 @@ function SubtaskEditor({ sub, si, ti, total, users, allTasks, allSubtasks, onMov
         <input
           value={sub.name}
           onChange={e => u('name', e.target.value)}
-          className="flex-1 text-xs bg-transparent border-none outline-none text-on-surface dark:text-zinc-200 placeholder:text-on-surface-variant"
+          className="flex-1 min-w-0 text-xs bg-transparent border-none outline-none text-on-surface dark:text-zinc-200 placeholder:text-on-surface-variant"
           placeholder="Subtask name"
         />
         {sub.deadline_date && (
